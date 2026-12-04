@@ -1,4 +1,4 @@
 {
   "title": "Extensions",
-  "pages": ["quicksnip-raycast", "quicksnip-cli", "quicksnip-vscode"]
+  "pages": ["mcp-server", "quicksnip-raycast", "quicksnip-cli", "quicksnip-vscode"]
 }

@@ -7,11 +7,20 @@ QuickSnip publishes everything in formats that AI coding tools can read:
 
 | Resource | URL | What it's for |
 | --- | --- | --- |
+| MCP server | `https://www.quicksnip.app/mcp` | Search and fetch snippets as tools. [Setup](/guide/extensions/mcp-server) |
 | `llms.txt` | [/llms.txt](/llms.txt) | Short index of every snippet with install URLs |
 | `llms-full.txt` | [/llms-full.txt](/llms-full.txt) | Full source and usage of every verified snippet |
 | Registry item | `/r/<name>.json` | Installable file for the shadcn CLI |
 | Snippet JSON | `/data/snippets/<category>/<slug>.json` | Code in every language, usage and tests |
 | Index JSON | [/data/snippets/index.json](/data/snippets/index.json) | Metadata for all snippets |
+
+## Connect the MCP server
+
+The quickest way: one command for Claude Code, or a few lines of config for Cursor, VS Code and others. See [MCP server](/guide/extensions/mcp-server).
+
+```bash
+claude mcp add --transport http quicksnip https://www.quicksnip.app/mcp
+```
 
 ## Tell your agent about QuickSnip
 
@@ -42,7 +51,6 @@ Any tool that understands shadcn registry URLs can install a QuickSnip item dire
 
 ## Coming next
 
-- **MCP server**, so agents can search and install snippets as tools, without reading files.
-- **Ranked search API**, so agents get the best match for a description like "format a date as 3 hours ago".
+- **`npx quicksnip` CLI**, to install snippets in every language, not just JavaScript and TypeScript.
 
 Follow progress on [GitHub](https://github.com/quicksnip-dev/quicksnip).

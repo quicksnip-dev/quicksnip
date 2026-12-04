@@ -19,11 +19,11 @@ export const EXTENSIONS: ExtensionType[] = [
     source_url: "https://www.raycast.com/anders_morille/quicksnip",
   },
   {
-    icon: "/assets/extensions/cli.svg",
+    icon: "/assets/extensions/mcp.svg",
     name: "MCP server",
-    description: "Let Claude Code, Cursor and other MCP clients search and install verified snippets.",
-    status: "planned",
-    guide_url: "/guide/for-ai-agents",
+    description: "Let Claude Code, Cursor, VS Code and other MCP clients search and install verified snippets. No install needed.",
+    status: "available",
+    guide_url: "/guide/extensions/mcp-server",
   },
   {
     icon: "/assets/extensions/cli.svg",

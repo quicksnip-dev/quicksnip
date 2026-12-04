@@ -35,6 +35,8 @@ export type ListSnippet = Pick<
 export type FullSnippet = SnippetType & {
   code: Record<string, string>;
   usage?: Record<string, string[]>;
+  /** npm packages the code imports. */
+  dependencies?: string[];
   tests?: string;
   installUrl?: string;
 };

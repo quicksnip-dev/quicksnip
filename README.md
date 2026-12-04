@@ -12,7 +12,7 @@ AI can write a `debounce` in a second, but it writes a slightly different one ev
 
 - ✅ **Verified**: typed TypeScript with unit tests that run in CI
 - 📦 **One-command install** through the [shadcn registry](https://ui.shadcn.com/docs/registry): the code is copied into your project, no dependency added
-- 🤖 **AI-readable** through [`llms.txt`](https://www.quicksnip.app/llms.txt) and a static JSON API
+- 🤖 **AI-ready** through an [MCP server](https://www.quicksnip.app/guide/extensions/mcp-server), [`llms.txt`](https://www.quicksnip.app/llms.txt) and a static JSON API
 - 🌍 **Many languages** for the same snippet: TypeScript, Python, Java, C++, Rust, Ruby, CSS and more
 
 ## Use it
@@ -26,7 +26,13 @@ npx shadcn@latest add https://www.quicksnip.app/r/debounce.json
 import { debounce } from "@/lib/debounce";
 ```
 
-Or browse and copy on [quicksnip.app/snippets](https://www.quicksnip.app/snippets). For AI agents, see the [For AI agents guide](https://www.quicksnip.app/guide/for-ai-agents).
+Give your AI coding tool access with the MCP server:
+
+```bash
+claude mcp add --transport http quicksnip https://www.quicksnip.app/mcp
+```
+
+Or browse and copy on [quicksnip.app/snippets](https://www.quicksnip.app/snippets). For Cursor, VS Code and other AI tools, see the [For AI agents guide](https://www.quicksnip.app/guide/for-ai-agents).
 
 ## Repository layout
 

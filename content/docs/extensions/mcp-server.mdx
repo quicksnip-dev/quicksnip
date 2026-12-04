@@ -1,0 +1,90 @@
+---
+title: MCP server
+description: Let Claude Code, Cursor, VS Code and other AI tools search and install verified QuickSnip snippets.
+---
+
+QuickSnip runs a remote [MCP](https://modelcontextprotocol.io) server at:
+
+```txt
+https://www.quicksnip.app/mcp
+```
+
+There is nothing to install and no account or API key. Add the URL to your AI tool and it can search the collection and fetch a snippet's code whenever it needs a small utility, instead of writing a new one from scratch.
+
+## Setup
+
+### Claude Code
+
+```bash
+claude mcp add --transport http quicksnip https://www.quicksnip.app/mcp
+```
+
+### Cursor
+
+Add this to `.cursor/mcp.json` in your project (or `~/.cursor/mcp.json` for all projects):
+
+```json
+{
+  "mcpServers": {
+    "quicksnip": { "url": "https://www.quicksnip.app/mcp" }
+  }
+}
+```
+
+### VS Code (GitHub Copilot)
+
+Add this to `.vscode/mcp.json`:
+
+```json
+{
+  "servers": {
+    "quicksnip": { "type": "http", "url": "https://www.quicksnip.app/mcp" }
+  }
+}
+```
+
+### Windsurf
+
+Add this to `~/.codeium/windsurf/mcp_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "quicksnip": { "serverUrl": "https://www.quicksnip.app/mcp" }
+  }
+}
+```
+
+### Other clients
+
+Any client that supports remote (Streamable HTTP) MCP servers works with the URL above. For clients that only run local servers, bridge it with [`mcp-remote`](https://www.npmjs.com/package/mcp-remote):
+
+```json
+{
+  "mcpServers": {
+    "quicksnip": { "command": "npx", "args": ["-y", "mcp-remote", "https://www.quicksnip.app/mcp"] }
+  }
+}
+```
+
+## Tools
+
+| Tool | What it does |
+| --- | --- |
+| `search_snippets` | Finds snippets by what they do, e.g. "format bytes" or "deep merge objects". Filters: `language`, `category`, `verified_only`, `limit`. |
+| `get_snippet` | Returns one snippet's code, usage examples, the file path to save it to and the shadcn install command. Options: `language`, `include_tests`. |
+| `list_categories` | Lists categories and languages with snippet counts. |
+
+All tools are read-only. The server never writes to your project: your agent decides whether to run the install command or save the code itself, the same way you would.
+
+## Try it
+
+Once it's connected, ask your agent something like:
+
+```md
+Add a debounce to the search input. Use QuickSnip if it has one.
+```
+
+The agent searches QuickSnip, finds the verified `debounce`, installs it into `lib/debounce.ts` and imports it.
+
+To make this the default, add the [agent instructions](/guide/for-ai-agents#tell-your-agent-about-quicksnip) to your `CLAUDE.md` or `AGENTS.md`.
