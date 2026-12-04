@@ -139,7 +139,7 @@ export default function PrivacyPage() {
           not contact YouTube or Ko-fi to display them.
         </li>
         <li>
-          <strong>External links</strong>: links to GitHub, Discord, Reddit, YouTube, Ko-fi and other sites are governed by those
+          <strong>External links</strong>: links to GitHub, Discord, YouTube, Ko-fi and other sites are governed by those
           sites&apos; own privacy policies once you follow them.
         </li>
       </ul>

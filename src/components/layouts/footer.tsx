@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { SiDiscord, SiGithub, SiReddit, SiYoutube } from "react-icons/si";
+import { SiDiscord, SiGithub, SiYoutube } from "react-icons/si";
 
 import { LogoIcon } from "@/components/ui/logo";
-import { AUTHOR, DISCORD_URL, GITHUB_URL, REDDIT_URL, SPONSOR_URL, YOUTUBE_URL } from "@/data/meta";
+import { AUTHOR, DISCORD_URL, GITHUB_URL, SPONSOR_URL, YOUTUBE_URL } from "@/data/meta";
 
 type FooterLink = { name: string; url: string };
 
@@ -32,7 +32,6 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
 const SOCIALS = [
   { icon: SiGithub, name: "GitHub", url: GITHUB_URL },
   { icon: SiDiscord, name: "Discord", url: DISCORD_URL },
-  { icon: SiReddit, name: "Reddit", url: REDDIT_URL },
   { icon: SiYoutube, name: "YouTube", url: YOUTUBE_URL },
 ];
 
