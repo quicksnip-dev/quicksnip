@@ -32,7 +32,13 @@ async function main() {
     }),
   });
   console.log(`IndexNow: ${res.status} ${res.statusText} (${urls.length} URLs)`);
-  if (!res.ok && res.status !== 202) process.exit(1);
+  if (!res.ok) {
+    const detail = (await res.text()).trim();
+    if (detail) console.log(detail.slice(0, 500));
+    // 403: the key file wasn't readable when checked. Usually the deploy isn't live yet: wait and rerun.
+    if (res.status === 403) console.log(`Check that ${SITE_URL}/${KEY}.txt is live, then rerun.`);
+    process.exit(1);
+  }
 }
 
 main();
