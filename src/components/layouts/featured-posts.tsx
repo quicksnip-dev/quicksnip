@@ -2,10 +2,12 @@ import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { getBlogPosts } from "@/lib/source";
 
-/** Up to three posts marked `featured: true`, as an editorial list (no cards, unlike the sections above). */
+/** Up to three posts marked `featured`, as an editorial list (no cards, unlike the sections above). */
 export default function FeaturedPosts() {
+  const rank = (featured: boolean | number) => (typeof featured === "number" ? featured : Infinity);
   const posts = getBlogPosts()
     .filter((p) => p.data.featured)
+    .sort((a, b) => rank(a.data.featured) - rank(b.data.featured)) // stable: `true` posts stay newest first
     .slice(0, 3);
   if (!posts.length) return null;
 

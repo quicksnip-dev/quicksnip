@@ -1,0 +1,179 @@
+---
+title: "How to remove duplicates from an array in JavaScript"
+description: "The fastest way to remove duplicates from an array in JavaScript is [...new Set(array)]. Learn how it works, how to remove duplicate objects by id, case-insensitive deduplication, how to find the duplicates themselves, and which methods are slow."
+date: "2026-10-22"
+tags: ["javascript", "typescript", "arrays", "set", "beginner"]
+snippets: ["array/unique", "array/group-by"]
+---
+
+You have an array with repeated values and you want each value once. This is one of the most common tasks in JavaScript, and there's a one-line answer for most cases.
+
+## The short answer
+
+```js
+const numbers = [3, 1, 3, 2, 1];
+const unique = [...new Set(numbers)];
+// [3, 1, 2]
+```
+
+A `Set` is a collection that can only hold each value once. Putting the array into a `Set` drops the repeats, and the spread syntax `[...]` turns it back into an array.
+
+It keeps the **first** occurrence of each value, in the original order. It works for numbers, strings, booleans, `null`, `undefined` and even `NaN`.
+
+`Array.from(new Set(numbers))` does exactly the same thing, if you find it easier to read.
+
+## Remove duplicate objects
+
+This is where most people get stuck. `Set` doesn't work for objects:
+
+```js
+const users = [
+  { id: 1, name: "Ana" },
+  { id: 2, name: "Ben" },
+  { id: 1, name: "Ana" },
+];
+
+[...new Set(users)].length; // 3, nothing removed
+```
+
+Two objects with the same contents are still two different objects, and `Set` compares objects by identity, not by contents. You need to pick a **key** that identifies a duplicate, usually an `id`.
+
+### Keep the first match
+
+```js
+const seen = new Set();
+const uniqueUsers = users.filter((user) => {
+  if (seen.has(user.id)) return false;
+  seen.add(user.id);
+  return true;
+});
+// [{ id: 1, name: "Ana" }, { id: 2, name: "Ben" }]
+```
+
+### Keep the last match
+
+Sometimes later entries are newer and should win. A `Map` makes this short, because setting the same key again overwrites the old value:
+
+```js
+const latest = [...new Map(users.map((user) => [user.id, user])).values()];
+```
+
+## Case-insensitive duplicates
+
+The same `seen` pattern works with any computed key. To treat `"Apple"` and `"apple"` as the same:
+
+```js
+const words = ["Apple", "banana", "apple", "BANANA", "cherry"];
+
+const seen = new Set();
+const uniqueWords = words.filter((word) => {
+  const key = word.toLowerCase();
+  if (seen.has(key)) return false;
+  seen.add(key);
+  return true;
+});
+// ["Apple", "banana", "cherry"]
+```
+
+## One helper for all of these
+
+Writing the `seen` loop every time gets old. The verified [QuickSnip `unique`](/snippets/array/unique) helper handles plain values, a key name or a function:
+
+```ts
+export function unique<T>(items: readonly T[], by?: keyof T | ((item: T) => unknown)): T[] {
+  if (!by) return [...new Set(items)];
+  const getKey = typeof by === "function" ? by : (item: T) => item[by];
+  const seen = new Set<unknown>();
+  return items.filter((item) => {
+    const key = getKey(item);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+```
+
+```ts
+unique([3, 1, 3, 2]);                    // [3, 1, 2]
+unique(users, "id");                     // first user per id
+unique(words, (w) => w.toLowerCase());   // case-insensitive
+```
+
+Install it with:
+
+```bash
+npx shadcn@latest add https://www.quicksnip.app/r/unique.json
+```
+
+## Other methods you'll see online
+
+You'll find these in older answers. They work, but have catches:
+
+```js
+// filter + indexOf
+numbers.filter((value, index) => numbers.indexOf(value) === index);
+
+// reduce + includes
+numbers.reduce((acc, value) => (acc.includes(value) ? acc : [...acc, value]), []);
+```
+
+Both scan the array again for every item, so the work grows with the square of the array's length. That's fine for 50 items and painfully slow for 50,000. The `filter` + `indexOf` version also **removes every `NaN`**, because `indexOf(NaN)` is always `-1`.
+
+| Method | Speed on large arrays | Objects by key | Handles `NaN` |
+| --- | --- | --- | --- |
+| `[...new Set(arr)]` | Fast | No | Yes |
+| `filter` with a `seen` Set | Fast | Yes | Yes |
+| `new Map(...)` by key | Fast | Yes, keeps last | Yes |
+| `filter` + `indexOf` | Slow | No | Drops all `NaN` |
+| `reduce` + `includes` | Slow | No | Yes |
+
+## Find the duplicates instead
+
+Sometimes you want to know *which* values repeat, for example to show a "duplicate email" warning:
+
+```js
+const emails = ["a@x.com", "b@x.com", "a@x.com", "c@x.com", "b@x.com"];
+
+const seen = new Set();
+const duplicates = new Set();
+for (const email of emails) {
+  if (seen.has(email)) duplicates.add(email);
+  seen.add(email);
+}
+
+[...duplicates]; // ["a@x.com", "b@x.com"]
+```
+
+To count how many times each value appears, use `Object.groupBy` or the [groupBy snippet](/snippets/array/group-by), then check the length of each group.
+
+## In other languages
+
+The same idea, a set-like structure that keeps insertion order, works almost everywhere:
+
+```python
+# Python: dict keys are unique and keep insertion order
+unique = list(dict.fromkeys([3, 1, 3, 2]))  # [3, 1, 2]
+```
+
+```java
+// Java
+List<Integer> unique = list.stream().distinct().toList();
+```
+
+## Frequently asked questions
+
+### Does new Set() keep the original order?
+
+Yes. A `Set` remembers the order values were first added, so `[...new Set(arr)]` keeps the first occurrence of each value in its original position.
+
+### How do I remove duplicates from an array of objects?
+
+Choose a key that defines "the same", usually `id`, and filter with a `Set` of keys you've already seen. To keep the last occurrence instead, build a `Map` from key to object.
+
+### How do I remove duplicates that are deeply equal, without an id?
+
+You can use `JSON.stringify(item)` as the key, but only when objects always list their properties in the same order: `{a: 1, b: 2}` and `{b: 2, a: 1}` produce different strings. An id field is far more reliable.
+
+### Does Set work with strings that differ only in case?
+
+No. `"Apple"` and `"apple"` are different strings. Lowercase each value to build the key, as shown in the case-insensitive example above.

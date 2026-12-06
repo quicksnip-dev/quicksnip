@@ -20,7 +20,7 @@ export default function BlogIndex() {
   const posts = getBlogPosts();
 
   return (
-    <main className="wrapper-2xs py-12 lg:py-20">
+    <main className="wrapper-sm py-12 lg:py-20">
       <JsonLd
         data={{
           "@context": "https://schema.org",
@@ -35,7 +35,7 @@ export default function BlogIndex() {
           })),
         }}
       />
-      <header className="mb-12 flex items-end justify-between gap-4">
+      <header className="mb-8 flex items-end justify-between gap-4">
         <div>
           <h1 className="text-4xl font-bold tracking-tight">Blog</h1>
           <p className="mt-3 text-secondary-foreground">
@@ -50,15 +50,18 @@ export default function BlogIndex() {
         </Link>
       </header>
 
-      <ul className="divide-y divide-border border-y border-border">
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {posts.map((post) => (
           <li key={post.url}>
-            <Link href={post.url} className="group block py-6">
-              <time dateTime={post.data.date} className="text-sm text-muted-foreground">
+            <Link
+              href={post.url}
+              className="group flex h-full flex-col gap-3 rounded-xl border border-border bg-card p-4 transition-colors hover:border-brand/60"
+            >
+              <h2 className="font-semibold leading-snug transition-colors group-hover:text-brand">{post.data.title}</h2>
+              <p className="flex-1 text-sm text-muted-foreground line-clamp-3">{post.data.description}</p>
+              <time dateTime={post.data.date} className="text-xs text-muted-foreground">
                 {formatDate(post.data.date)}
               </time>
-              <h2 className="mt-1 text-xl font-semibold transition-colors group-hover:text-brand">{post.data.title}</h2>
-              <p className="mt-2 text-secondary-foreground line-clamp-2">{post.data.description}</p>
             </Link>
           </li>
         ))}

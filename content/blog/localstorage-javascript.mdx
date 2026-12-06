@@ -1,0 +1,227 @@
+---
+title: "localStorage in JavaScript: a beginner's guide to saving data in the browser"
+description: "Learn how localStorage works: setItem, getItem and removeItem, how to store objects and arrays with JSON, why you get [object Object], the size limit, 'localStorage is not defined' in Next.js, and when to use sessionStorage, cookies or IndexedDB instead."
+date: "2026-11-06"
+featured: 3
+tags: ["javascript", "localstorage", "browser", "storage", "beginner"]
+snippets: ["storage/local-storage", "json/safe-json-parse"]
+---
+
+`localStorage` lets a website remember things in the user's browser, like a dark mode setting, a draft, or what's in a shopping cart, even after the tab is closed. No server, no database, no setup.
+
+This guide covers everything you need to use it well, including the mistakes almost everyone makes the first time.
+
+## The basics
+
+```js
+// Save
+localStorage.setItem("theme", "dark");
+
+// Read
+localStorage.getItem("theme"); // "dark"
+
+// Delete one item
+localStorage.removeItem("theme");
+
+// Delete everything this site saved
+localStorage.clear();
+```
+
+That's the whole API you'll use day to day. The data stays until your code or the user deletes it. It survives page reloads, closing the tab and restarting the browser.
+
+## Rule 1: localStorage only stores strings
+
+Everything goes in as text and comes out as text:
+
+```js
+localStorage.setItem("count", 5);
+localStorage.getItem("count");          // "5", a string
+localStorage.getItem("count") + 1;      // "51" 😬
+
+localStorage.setItem("enabled", false);
+if (localStorage.getItem("enabled")) {
+  // This runs! "false" is a non-empty string, so it's truthy.
+}
+```
+
+Convert values back when you read them: `Number(localStorage.getItem("count"))`, or better, use JSON as shown next.
+
+## Storing objects and arrays
+
+This is the most common localStorage bug:
+
+```js
+const user = { name: "Ana", plan: "pro" };
+
+localStorage.setItem("user", user);
+localStorage.getItem("user"); // "[object Object]" ❌ the data is gone
+```
+
+`setItem` turned the object into a string the default way, which throws away its contents. Use `JSON.stringify` to save and `JSON.parse` to read:
+
+```js
+localStorage.setItem("user", JSON.stringify(user));
+
+const saved = JSON.parse(localStorage.getItem("user"));
+saved.name; // "Ana" ✅
+```
+
+The same works for arrays, numbers and booleans, which is why it's a good habit to always go through JSON:
+
+```js
+localStorage.setItem("todos", JSON.stringify(["Buy milk", "Walk dog"]));
+const todos = JSON.parse(localStorage.getItem("todos")); // a real array
+```
+
+## Rule 2: missing keys return null
+
+```js
+localStorage.getItem("does-not-exist"); // null
+```
+
+`JSON.parse(null)` happens to return `null`, so use `??` to fall back to a default:
+
+```js
+const todos = JSON.parse(localStorage.getItem("todos")) ?? [];
+```
+
+## Rule 3: reading can fail
+
+`localStorage` can throw errors in real life:
+
+- **Storage is full.** Most browsers allow around 5 MB per site. `setItem` throws a `QuotaExceededError` past the limit.
+- **Storage is blocked.** Strict privacy settings or some embedded iframes deny access entirely.
+- **The saved data is broken.** An older version of your app, a browser extension or a manual edit in DevTools leaves invalid JSON, and `JSON.parse` throws.
+
+One bad value shouldn't crash your app on load. Wrap access in `try`/`catch`, or use a helper.
+
+## A safe, reusable helper
+
+The verified [QuickSnip typed localStorage](/snippets/storage/local-storage) wrapper handles JSON, missing keys, errors and server rendering in one place:
+
+```ts
+export const storage = {
+  get<T>(key: string, fallback: T): T {
+    try {
+      const raw = globalThis.localStorage?.getItem(key);
+      return raw === null || raw === undefined ? fallback : (JSON.parse(raw) as T);
+    } catch {
+      return fallback;
+    }
+  },
+
+  set<T>(key: string, value: T): boolean {
+    try {
+      globalThis.localStorage?.setItem(key, JSON.stringify(value));
+      return globalThis.localStorage !== undefined;
+    } catch {
+      return false;
+    }
+  },
+
+  has(key: string): boolean {
+    try {
+      return globalThis.localStorage?.getItem(key) != null;
+    } catch {
+      return false;
+    }
+  },
+
+  remove(key: string): void {
+    try {
+      globalThis.localStorage?.removeItem(key);
+    } catch {
+      // ignore
+    }
+  },
+};
+```
+
+```ts
+storage.set("settings", { theme: "dark", fontSize: 16 });
+const settings = storage.get("settings", { theme: "light", fontSize: 14 });
+```
+
+`get` always returns something usable, and `set` returns `false` instead of throwing when saving fails. Install it with:
+
+```bash
+npx shadcn@latest add https://www.quicksnip.app/r/local-storage.json
+```
+
+## "localStorage is not defined" in Next.js, Nuxt or SvelteKit
+
+`localStorage` only exists in the browser. Frameworks that render pages on the server first run your component code in Node.js, where there's no `localStorage`, so you get `ReferenceError: localStorage is not defined`.
+
+Only touch it in code that runs in the browser. In React, that means inside `useEffect` or an event handler:
+
+```jsx
+"use client";
+import { useEffect, useState } from "react";
+
+export function ThemeToggle() {
+  const [theme, setTheme] = useState("light");
+
+  useEffect(() => {
+    setTheme(localStorage.getItem("theme") ?? "light");
+  }, []);
+
+  function toggle() {
+    const next = theme === "light" ? "dark" : "light";
+    setTheme(next);
+    localStorage.setItem("theme", next);
+  }
+
+  return <button onClick={toggle}>Theme: {theme}</button>;
+}
+```
+
+The wrapper above also avoids this error, because `globalThis.localStorage?.` simply returns `undefined` on the server instead of throwing.
+
+## Don't store secrets in localStorage
+
+Any JavaScript running on your page can read `localStorage`, including a malicious script injected through a cross-site scripting (XSS) bug or a compromised third-party library. Avoid storing passwords, credit card numbers or long-lived login tokens there. For authentication, `HttpOnly` cookies set by your server are safer, because JavaScript can't read them at all.
+
+Preferences, drafts, UI state and cached public data are all fine.
+
+## localStorage vs sessionStorage vs cookies vs IndexedDB
+
+| | Lasts until | Size | Sent to server | Best for |
+| --- | --- | --- | --- | --- |
+| `localStorage` | Deleted | About 5 MB | No | Preferences, drafts |
+| `sessionStorage` | Tab is closed | About 5 MB | No | Multi-step forms, one-tab state |
+| Cookies | Their expiry date | About 4 KB each | Yes, with every request | Logins, server-side settings |
+| IndexedDB | Deleted | Much larger | No | Offline apps, files, big datasets |
+
+`sessionStorage` has exactly the same methods as `localStorage`, so switching is a one-word change.
+
+## Bonus: sync between tabs
+
+When one tab changes `localStorage`, other open tabs of the same site get a `storage` event. That makes it easy to, for example, keep the theme the same in every open tab:
+
+```js
+window.addEventListener("storage", (event) => {
+  if (event.key === "theme") {
+    document.documentElement.dataset.theme = event.newValue;
+  }
+});
+```
+
+The event fires only in the *other* tabs, not in the one that made the change.
+
+## Frequently asked questions
+
+### How do I see what's in localStorage?
+
+Open DevTools, go to the **Application** tab in Chrome and Edge or the **Storage** tab in Firefox, and expand **Local Storage**. You can view, edit and delete items there.
+
+### Does localStorage expire?
+
+No. Unlike cookies, it has no built-in expiry. To expire data, save a timestamp with it, like `{ value, savedAt: Date.now() }`, and ignore or delete it when it's too old.
+
+### Is localStorage shared between websites?
+
+No. Each origin, meaning the combination of protocol, domain and port, gets its own separate storage. `https://example.com` can't read the data of `https://other.com`.
+
+### Is localStorage synchronous?
+
+Yes. Reads and writes block the page while they run. That's fine for small values, but avoid writing large data on every keystroke. [Debounce](/blog/debounce-vs-throttle) the save instead.

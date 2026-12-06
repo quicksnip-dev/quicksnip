@@ -1,0 +1,167 @@
+---
+title: "Unexpected token < in JSON at position 0: what it means and how to fix it"
+description: "\"Unexpected token '<'\", \"is not valid JSON\" and \"Unexpected end of JSON input\" all mean JSON.parse or response.json() got something that isn't JSON. Learn the real causes, how to find which one you have in 30 seconds, and how to handle it safely."
+date: "2026-11-21"
+tags: ["javascript", "json", "fetch", "errors", "debugging", "beginner"]
+snippets: ["json/safe-json-parse", "function/retry"]
+---
+
+You call `response.json()` or `JSON.parse()`, and instead of data you get one of these:
+
+```txt
+SyntaxError: Unexpected token '<', "<!DOCTYPE "... is not valid JSON
+SyntaxError: Unexpected token < in JSON at position 0
+SyntaxError: JSON.parse: unexpected character at line 1 column 1 of the JSON data
+SyntaxError: JSON Parse error: Unrecognized token '<'
+SyntaxError: Unexpected end of JSON input
+SyntaxError: "undefined" is not valid JSON
+```
+
+They look different, but they all say the same thing: **you tried to read something as JSON, and it wasn't JSON.** The error is almost never in your parsing code. It's in what you received.
+
+## What the error message is telling you
+
+The character after "Unexpected token" is the first thing the parser choked on. It's your best clue:
+
+| You see | You actually received | Most likely cause |
+| --- | --- | --- |
+| `'<'` or `"<!DOCTYPE "...` | An HTML page | Wrong URL, a 404 or error page, or a login redirect |
+| `Unexpected end of JSON input` | An empty response | A `204 No Content`, or the server sent nothing |
+| `"undefined" is not valid JSON` | The value `undefined` | You parsed a variable that was never set |
+| `"[object Object]" is not valid JSON` | The text `[object Object]` | You parsed something that was already an object |
+| `'''` or a `'` | Single quotes | Hand-written "JSON" that's really a JavaScript object |
+
+The messages differ between browsers. Chrome and Node.js show the first form, older Chrome versions show "at position 0", Firefox says "unexpected character", and Safari says "Unrecognized token". The causes are the same.
+
+## Find the cause in 30 seconds
+
+Look at what the server actually sent. Swap `.json()` for `.text()` and log it:
+
+```js
+const response = await fetch("/api/user");
+const text = await response.text();
+console.log(response.status, response.headers.get("content-type"));
+console.log(text.slice(0, 300));
+```
+
+Or open your browser's DevTools, go to the **Network** tab, click the request and check the **Response** panel. Either way, you'll usually see the problem right away: an HTML page, an error message, or nothing at all.
+
+## Cause 1: you got an HTML page instead of JSON
+
+This is the classic `Unexpected token '<'`. HTML starts with `<!DOCTYPE html>` or `<html>`, and `<` is not valid JSON. Common reasons:
+
+- **The URL is wrong.** A typo, a missing `/api` prefix or a wrong port. Many servers and single-page apps answer unknown URLs with an HTML page instead of an error.
+- **The server crashed.** A `500` error often comes back as an HTML error page.
+- **You're not logged in.** The request was redirected to a login page, which is HTML.
+- **A relative URL resolved somewhere else.** `fetch("api/user")` without a leading slash is relative to the current page, so on `/settings/profile` it requests `/settings/api/user`.
+- **Your dev proxy isn't set up.** In local development, front-end dev servers serve `index.html` for any path they don't recognize.
+
+Fix the URL or the server error. Then make your code check before parsing, so the next failure is readable:
+
+```js
+async function getJson(url) {
+  const response = await fetch(url);
+
+  if (!response.ok) {
+    throw new Error(`Request failed: ${response.status} ${response.statusText}`);
+  }
+
+  const type = response.headers.get("content-type") ?? "";
+  if (!type.includes("application/json")) {
+    const body = await response.text();
+    throw new Error(`Expected JSON but got ${type || "no content type"}: ${body.slice(0, 100)}`);
+  }
+
+  return response.json();
+}
+```
+
+Now instead of `Unexpected token '<'`, you get `Request failed: 404 Not Found`, which tells you what to fix.
+
+## Cause 2: the response was empty
+
+`Unexpected end of JSON input` means the parser reached the end before finding any JSON. An empty string isn't valid JSON.
+
+This happens with `204 No Content` responses, `DELETE` endpoints that return nothing, or a server that crashed mid-response. Check before parsing:
+
+```js
+const text = await response.text();
+const data = text ? JSON.parse(text) : null;
+```
+
+## Cause 3: parsing something that isn't a string
+
+`JSON.parse` turns a **string** into a value. If you pass it something else, JavaScript first converts it to a string, with confusing results:
+
+```js
+JSON.parse(undefined);           // ❌ "undefined" is not valid JSON
+JSON.parse({ name: "Ana" });     // ❌ "[object Object]" is not valid JSON
+```
+
+Common reasons:
+
+- **Parsing twice.** `response.json()` already parses for you, and libraries like Axios do too. Don't call `JSON.parse` on the result.
+- **A missing value.** A variable, function argument or object property that was never set.
+- **Forgetting to stringify when saving.** `localStorage.setItem("user", user)` stores the text `"[object Object]"`. Save with `JSON.stringify(user)`, as explained in the [localStorage guide](/blog/localstorage-javascript).
+
+## Cause 4: the text isn't valid JSON
+
+JSON is stricter than JavaScript object syntax. These are all invalid:
+
+```txt
+{ name: "Ana" }        keys need double quotes
+{ 'name': 'Ana' }      single quotes aren't allowed
+{ "name": "Ana", }     no trailing commas
+{ "age": 30 } // hi    no comments
+```
+
+Chrome and Node.js report these as `Expected property name or '}' in JSON` or `Expected double-quoted property name in JSON`, with the position and line number of the problem. If you're writing JSON by hand, a JSON validator or your editor will point to the exact line.
+
+## Handle bad JSON without crashing
+
+`JSON.parse` throws on invalid input, and an uncaught error can take down a whole page or request handler. When the input comes from outside your code (an API, `localStorage`, a file, user input), wrap it:
+
+```ts
+export type ParseResult<T> = { ok: true; value: T } | { ok: false; error: Error };
+
+export function safeJsonParse<T = unknown>(text: string): ParseResult<T> {
+  try {
+    return { ok: true, value: JSON.parse(text) as T };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error : new Error(String(error)) };
+  }
+}
+```
+
+```ts
+const result = safeJsonParse<Settings>(raw);
+if (result.ok) {
+  applySettings(result.value);
+} else {
+  console.warn("Ignoring broken settings:", result.error.message);
+}
+```
+
+This is the verified [safeJsonParse snippet](/snippets/json/safe-json-parse). Install it with:
+
+```bash
+npx shadcn@latest add https://www.quicksnip.app/r/safe-json-parse.json
+```
+
+## Frequently asked questions
+
+### What does "position 0" mean?
+
+It's the index of the character where parsing failed. Position 0 is the very first character, which means the response wasn't JSON at all. A larger position, like 1234, means it started as JSON and broke partway, often from a cut-off response or a stray character.
+
+### Why does it work locally but fail in production?
+
+Usually the API URL differs between environments, a production server returns an HTML error page, or a CDN or login wall sits in front of the API. Log the status code and the first part of the response in production to see which.
+
+### Why does fetch not throw on a 404?
+
+`fetch` only rejects when the request can't be made at all, like when you're offline. A `404` or `500` is still a response, so it resolves normally. Always check `response.ok` before calling `response.json()`.
+
+### Should I retry when this happens?
+
+Only if the cause is temporary, like a `503` while the server restarts. A wrong URL or a login redirect fails the same way every time. See [what exponential backoff is](/blog/what-is-exponential-backoff) for how to retry safely.

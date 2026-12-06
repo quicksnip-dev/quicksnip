@@ -1,0 +1,216 @@
+---
+title: "JavaScript Temporal API: a beginner's guide to the Date replacement"
+description: "Temporal is JavaScript's new built-in date and time API, now in ECMAScript 2026. Learn why Date is so confusing, how to use Temporal for dates, times, time zones and durations, browser support, and how to start using it today."
+date: "2026-12-06"
+tags: ["javascript", "temporal", "date", "time zones", "es2026", "beginner"]
+snippets: ["date/relative-time"]
+---
+
+If you've ever had a date show up one day early, added a month and landed in March, or lost an hour to daylight saving time, you've met JavaScript's `Date`. It has confused developers since 1995.
+
+**Temporal** is its replacement. It reached Stage 4 at TC39 in March 2026, which makes it part of ECMAScript 2026, and it's built into Chrome, Edge, Firefox and Node.js. This guide explains what it fixes and how to use it, with no prior date-handling knowledge needed.
+
+## Why Date is so confusing
+
+Here are four classic `Date` surprises:
+
+```js
+// 1. Months start at 0, but days start at 1
+new Date(2026, 0, 15); // January 15, not "month zero"
+
+// 2. A date-only string is read as UTC, so in the US this logs December 5
+new Date("2026-12-06").toString();
+
+// 3. Dates are mutable: this changes `start` too
+const start = new Date();
+const end = start;
+end.setDate(end.getDate() + 7);
+
+// 4. Adding a month overflows
+const d = new Date(2026, 0, 31); // January 31
+d.setMonth(d.getMonth() + 1);    // March 3, not February 28
+```
+
+There's also no proper support for time zones other than UTC and the user's own, and no type for "just a date" or "just a time". Libraries like Moment.js, date-fns, Day.js and Luxon exist largely to paper over these problems.
+
+## What Temporal fixes
+
+- **Immutable values.** Every operation returns a new object. Nothing changes behind your back.
+- **Months start at 1.** December is `12`.
+- **Separate types for separate ideas.** A birthday, a meeting time and a timestamp are different things, so they get different types.
+- **Real time zone support**, including daylight saving time.
+- **Safe date math** with clear rules for things like "January 31 plus one month".
+- **Strict parsing.** Ambiguous strings throw an error instead of guessing.
+
+## The main types
+
+Temporal has several types. You'll use these most:
+
+| Type | What it represents | Example |
+| --- | --- | --- |
+| `Temporal.PlainDate` | A calendar date, no time or zone | A birthday: `2026-12-06` |
+| `Temporal.PlainTime` | A wall-clock time, no date | Opening hours: `09:30` |
+| `Temporal.PlainDateTime` | Date and time, no zone | A form's date and time inputs |
+| `Temporal.ZonedDateTime` | Date, time and time zone | A meeting in New York |
+| `Temporal.Instant` | An exact moment in time | A log timestamp |
+| `Temporal.Duration` | A length of time | "1 hour 30 minutes" |
+
+**Rule of thumb:** use `PlainDate` when time doesn't matter, `ZonedDateTime` when people in different places care about the time, and `Instant` for machine timestamps.
+
+## Getting the current date and time
+
+```js
+Temporal.Now.plainDateISO();       // 2026-12-06
+Temporal.Now.plainTimeISO();       // 09:05:31.123456789
+Temporal.Now.zonedDateTimeISO();   // 2026-12-06T09:05:31.12-05:00[America/New_York]
+Temporal.Now.instant();            // 2026-12-06T14:05:31.12Z
+Temporal.Now.timeZoneId();         // "America/New_York"
+```
+
+## Creating dates
+
+```js
+const date = Temporal.PlainDate.from("2026-12-06");
+const same = Temporal.PlainDate.from({ year: 2026, month: 12, day: 6 });
+
+date.year;      // 2026
+date.month;     // 12
+date.day;       // 6
+date.dayOfWeek; // 7 (Monday is 1, Sunday is 7)
+```
+
+`2026-12-06` is the same date everywhere. There's no time zone to shift it to December 5.
+
+## Adding and subtracting
+
+```js
+const date = Temporal.PlainDate.from("2026-01-31");
+
+date.add({ days: 7 });     // 2026-02-07
+date.add({ months: 1 });   // 2026-02-28, clamped to the end of February
+date.subtract({ years: 1 }); // 2025-01-31
+
+date; // still 2026-01-31: the original never changes
+```
+
+## Time between two dates
+
+```js
+const today = Temporal.PlainDate.from("2026-12-06");
+const newYear = Temporal.PlainDate.from("2027-01-01");
+
+today.until(newYear).days; // 26
+
+const age = Temporal.PlainDate.from("1998-05-20").until(today, { largestUnit: "years" });
+age.years; // 28
+```
+
+## Comparing dates
+
+```js
+const a = Temporal.PlainDate.from("2026-12-06");
+const b = Temporal.PlainDate.from("2026-12-25");
+
+a.equals(b);                       // false
+Temporal.PlainDate.compare(a, b);  // -1 (a is earlier)
+
+// Sort an array of dates
+dates.sort(Temporal.PlainDate.compare);
+```
+
+Don't compare Temporal objects with `<` or `>`. They throw an error on purpose, because comparing objects that way is almost always a bug.
+
+## Time zones
+
+This is where Temporal shines. Schedule a call at 9:00 in New York, then see when that is in Tokyo:
+
+```js
+const meeting = Temporal.ZonedDateTime.from("2026-12-07T09:00[America/New_York]");
+
+meeting.withTimeZone("Asia/Tokyo").toString();
+// 2026-12-07T23:00:00+09:00[Asia/Tokyo]
+```
+
+Adding a day to a `ZonedDateTime` respects daylight saving time. "Tomorrow at 9:00" stays 9:00 even when the clocks change overnight, which is exactly what people expect from a calendar.
+
+## Durations
+
+```js
+const duration = Temporal.Duration.from({ hours: 1, minutes: 30 });
+
+duration.total({ unit: "minutes" }); // 90
+duration.toString();                 // "PT1H30M" (ISO 8601 format)
+
+Temporal.PlainTime.from("09:15").add(duration); // 10:45
+```
+
+## Formatting for people
+
+Temporal objects use the same `Intl` formatting you may already know:
+
+```js
+const date = Temporal.PlainDate.from("2026-12-06");
+
+date.toLocaleString("en-US", { dateStyle: "long" }); // "December 6, 2026"
+date.toLocaleString("de-DE", { dateStyle: "long" }); // "6. Dezember 2026"
+```
+
+For "3 hours ago" style text, use `Intl.RelativeTimeFormat`, or the verified [relative time](/snippets/date/relative-time) snippet, which wraps it.
+
+## Converting between Date and Temporal
+
+You'll be mixing old and new code for a while. The bridge is the timestamp:
+
+```js
+// Date → Temporal
+const instant = Temporal.Instant.fromEpochMilliseconds(new Date().getTime());
+const zoned = instant.toZonedDateTimeISO(Temporal.Now.timeZoneId());
+
+// Temporal → Date
+const date = new Date(zoned.epochMilliseconds);
+```
+
+## Can I use Temporal today?
+
+| Environment | Status |
+| --- | --- |
+| Firefox | Built in since Firefox 139 (May 2025) |
+| Chrome and Edge | Built in since version 144 (January 2026) |
+| Node.js | On by default since Node.js 26 |
+| Safari | Still rolling out. Check [MDN's compatibility table](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal#browser_compatibility) |
+
+Every browser on iPhone and iPad uses Safari's engine, so for public websites, load a polyfill when Temporal is missing:
+
+```bash
+npm install @js-temporal/polyfill
+```
+
+```js
+import { Temporal as TemporalPolyfill } from "@js-temporal/polyfill";
+
+const Temporal = globalThis.Temporal ?? TemporalPolyfill;
+```
+
+For Node.js scripts, servers and internal tools on modern browsers, you can use Temporal directly today.
+
+## Should I stop using date libraries?
+
+For new code, Temporal covers most of what date-fns, Day.js and Luxon are used for: parsing, math, time zones and durations. Formatting is handled by `Intl`. Keep your library if a large codebase depends on it, but there's little reason to add one to a new project once your target browsers support Temporal.
+
+## Frequently asked questions
+
+### Is Date going away?
+
+No. `Date` will stay in JavaScript forever so old websites keep working. Temporal is the recommended choice for new code.
+
+### Why does Temporal have so many types?
+
+Because "a date" means different things. A birthday has no time zone, and a flight departure does. Using one type for everything is exactly what made `Date` buggy.
+
+### How do I get a Unix timestamp with Temporal?
+
+Use `Temporal.Now.instant().epochMilliseconds` for milliseconds. Divide by 1000 and round down for seconds.
+
+### Does Temporal work with TypeScript?
+
+Yes. If your TypeScript version doesn't recognize `Temporal` yet, install `@js-temporal/polyfill`: it ships its own type definitions.

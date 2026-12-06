@@ -1,0 +1,104 @@
+---
+title: "What is vibe coding? Meaning, examples and how to do it without shipping bugs"
+description: "Vibe coding means building software by describing what you want to an AI and accepting the code it writes. Learn where the term came from, which tools people use, what it's good and bad at, and simple habits that keep vibe-coded apps from breaking."
+date: "2026-11-29"
+featured: 1
+tags: ["vibe coding", "ai", "claude-code", "cursor", "beginner"]
+snippets: ["function/retry", "function/debounce", "storage/local-storage"]
+---
+
+"Vibe coding" went from a joke on social media to Collins Dictionary's Word of the Year for 2025 in about nine months. Now everyone from senior engineers to people who've never opened a terminal says they do it.
+
+This post explains what it actually means, what it's good for, where it goes wrong, and a few habits that make vibe-coded projects hold up.
+
+## Vibe coding in one sentence
+
+**Vibe coding is building software by describing what you want to an AI in plain language and accepting the code it writes, often without reading it closely.**
+
+You say "make a to-do app with dark mode and save the tasks". The AI writes it. You run it, see what's wrong, describe the problem, and repeat.
+
+## Where the term came from
+
+AI researcher Andrej Karpathy coined it in a post on X in February 2025:
+
+> There's a new kind of coding I call "vibe coding", where you fully give in to the vibes, embrace exponentials, and forget that the code even exists.
+
+He described it as fine for throwaway weekend projects. The term spread far beyond that, and in November 2025 Collins named it Word of the Year.
+
+## Vibe coding vs AI-assisted coding
+
+The two get mixed up, but the difference matters:
+
+| | Vibe coding | AI-assisted coding |
+| --- | --- | --- |
+| Who reads the code | Mostly nobody | You review every change |
+| How you check it works | Run it and see | Tests, review, understanding |
+| Who understands it | The AI, for now | You |
+| Best for | Prototypes, personal tools, learning | Code other people depend on |
+
+Developer Simon Willison put it simply: if you've reviewed, tested and understood every line the AI wrote, that's not vibe coding, it's just programming with a helpful assistant. Both are useful. The trouble starts when vibe-coded software is treated like reviewed software.
+
+## Popular vibe coding tools
+
+- **App builders** like Lovable, Bolt, v0 and Replit build and host a whole app from a chat. They're the easiest place to start if you don't code.
+- **AI code editors** like Cursor, Windsurf and VS Code with GitHub Copilot put the AI inside an editor, alongside your files.
+- **Terminal agents** like Claude Code, Codex CLI and Gemini CLI work on a project folder from the command line and can run commands and tests themselves.
+
+## What vibe coding is great at
+
+- **Prototypes.** Test an idea in an afternoon instead of a week.
+- **Personal tools.** A script to rename your photos, a budget tracker, a dashboard only you will use.
+- **Learning.** Seeing working code for something you described is a fast way to learn how it's built, especially if you ask the AI to explain it.
+- **Boring glue code.** Config files, data conversion, one-off scripts.
+
+## Where it goes wrong
+
+The code usually *looks* fine. The problems hide in places you don't see when you click around:
+
+- **Security holes.** API keys pasted into front-end code, database tables anyone can read, missing checks on who's allowed to do what.
+- **Edge cases.** It works for your test data, then breaks on an empty list, a name with an accent, a slow network or two users at once.
+- **Duplicate, slightly different code.** Ask for the same helper in three places and you may get three versions with three different bugs.
+- **Changes that break other things.** Fixing one bug quietly breaks a feature you tested yesterday.
+- **Getting stuck.** When the project grows past what the AI can keep in view, it starts going in circles, and nobody understands the code well enough to step in.
+
+## How to vibe code without shipping bugs
+
+You don't need to become a senior engineer. These habits catch most problems:
+
+1. **Use version control.** Commit every time something works, using Git or your tool's checkpoints. When the AI breaks something, you can roll back in seconds instead of begging it to undo.
+2. **Ask for tests.** "Write tests for this and run them" is one sentence and catches a surprising amount. Ask again after each change.
+3. **Keep secrets out of the code.** API keys go in environment variables, never in files the browser can see. Ask the AI: "Is any secret exposed to the browser?"
+4. **Ask the AI to review its own work.** "Review this for security issues and edge cases" in a fresh chat often finds real problems.
+5. **Work in small steps.** One feature per prompt. Big, vague prompts produce big, tangled changes.
+6. **Make it explain.** Before you ship, ask "explain how login works in this app, step by step". If the explanation doesn't make sense, that part needs attention.
+7. **Reuse tested code instead of regenerating it.** Small utilities are where AI-written bugs hide best. Point your assistant at code that already has tests.
+
+## Give your AI tested building blocks
+
+For that last habit, you can connect QuickSnip to your AI tool. Its free [MCP server](/blog/what-is-an-mcp-server) lets the assistant search for a tested helper, like [retry with backoff](/snippets/function/retry), [debounce](/snippets/function/debounce) or a [safe localStorage wrapper](/snippets/storage/local-storage), and install it instead of writing a new one from memory.
+
+In Claude Code, it's one command:
+
+```bash
+claude mcp add --transport http quicksnip https://www.quicksnip.app/mcp
+```
+
+Setup for Cursor, VS Code and others is in the [MCP server guide](/guide/extensions/mcp-server). You can also add a line to your project's `AGENTS.md` or `CLAUDE.md` telling the assistant to check QuickSnip before writing utilities, as explained in [this guide to agent rules](/blog/ai-coding-agents-tested-code).
+
+## Frequently asked questions
+
+### Do I need to know how to code to vibe code?
+
+No, and that's the point of it. But a little knowledge goes a long way: knowing what a database, an API key and an environment variable are will help you spot the most dangerous mistakes.
+
+### Is vibe coding bad?
+
+It's a tool. For prototypes, personal projects and learning, it's great. For software that handles other people's data or money, the code needs review and tests, whoever or whatever wrote it.
+
+### Can you build a real business with vibe coding?
+
+People have launched products this way. The ones that last usually add review, tests and someone who understands the code once real users and real data show up.
+
+### Will vibe coding replace programmers?
+
+It's changing what programmers spend time on: less typing, more describing, reviewing and testing. Knowing *what* to build and spotting what's wrong in the result matter more than ever.

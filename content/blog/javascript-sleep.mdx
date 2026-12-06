@@ -1,0 +1,215 @@
+---
+title: "How to sleep in JavaScript: wait, delay and pause your code"
+description: "JavaScript has no built-in sleep(), but one line of code gives you one. Learn how to wait 1 second with async/await, delay inside loops, sleep in Node.js, cancel a wait, and avoid the mistakes that make delays silently not work."
+date: "2026-10-30"
+tags: ["javascript", "typescript", "async", "node.js", "beginner"]
+snippets: ["function/sleep", "function/retry", "function/debounce"]
+---
+
+Python has `time.sleep()`. PHP has `sleep()`. Java has `Thread.sleep()`. So you type `sleep(1000)` in JavaScript and get `ReferenceError: sleep is not defined`.
+
+JavaScript doesn't ship a sleep function, but you can write one in a single line. This post shows how, and covers the cases where it quietly doesn't do what you expect.
+
+## The short answer
+
+```js
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function demo() {
+  console.log("Hello");
+  await sleep(1000); // wait 1 second
+  console.log("World");
+}
+
+demo();
+```
+
+`sleep` returns a promise that resolves after `ms` milliseconds. `await` pauses the `async` function until it does. Everything else on the page keeps running in the meantime.
+
+For TypeScript, add the types:
+
+```ts
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+```
+
+## Why JavaScript has no real sleep()
+
+JavaScript in the browser runs your code, rendering, clicks and scrolling on one thread. A true blocking `sleep(5000)` would freeze the whole tab for 5 seconds: no scrolling, no typing, no animations.
+
+So JavaScript works with **timers** instead. `setTimeout` says "run this function later", and the thread stays free until then. Wrapping it in a promise and using `await` gives you code that *reads* like sleep without blocking anything.
+
+## Common ways to wait
+
+| You want to… | Use |
+| --- | --- |
+| Pause inside an `async` function | `await sleep(ms)` |
+| Run something once, later | `setTimeout(fn, ms)` |
+| Run something repeatedly | `setInterval(fn, ms)` |
+| Wait in Node.js without writing a helper | `await setTimeout(ms)` from `node:timers/promises` |
+| Wait for the user to stop typing | [Debounce](/blog/debounce-vs-throttle), not sleep |
+| Wait before retrying a failed request | [Exponential backoff](/blog/what-is-exponential-backoff) |
+
+## Sleep inside a loop
+
+This works, one item per second:
+
+```js
+for (const user of users) {
+  await sendEmail(user);
+  await sleep(1000);
+}
+```
+
+This does **not** work, and it's one of the most common JavaScript bugs:
+
+```js
+// ❌ All emails are sent at once
+users.forEach(async (user) => {
+  await sendEmail(user);
+  await sleep(1000);
+});
+```
+
+`forEach` calls your callback for every item immediately and ignores the promises it returns. Each callback sleeps on its own, in parallel. Use `for...of` (or a classic `for` loop) whenever you need to wait between iterations.
+
+## Sleep at the top level
+
+`await` only works inside an `async` function, **or** at the top level of an ES module:
+
+```js
+// In a .mjs file, a <script type="module"> or a project with "type": "module"
+await sleep(2000);
+console.log("2 seconds later");
+```
+
+In a CommonJS file or a classic `<script>`, top-level `await` is a syntax error. Wrap the code in an `async` function instead.
+
+## Sleep in Node.js
+
+Node.js has a built-in promise version of `setTimeout`, so you don't need a helper at all:
+
+```js
+import { setTimeout as sleep } from "node:timers/promises";
+
+await sleep(1000);
+```
+
+It also accepts a value to resolve with and an `AbortSignal`, which leads to the next section.
+
+## Cancel a sleep with AbortSignal
+
+Sometimes you need to stop waiting early: the user leaves the page, a React component unmounts, or a request times out. A plain `setTimeout` promise can't be cancelled from the outside. This version can:
+
+```ts
+export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        reject(signal.reason);
+      },
+      { once: true },
+    );
+  });
+}
+```
+
+```ts
+const controller = new AbortController();
+setTimeout(() => controller.abort(), 500);
+
+try {
+  await sleep(5000, controller.signal);
+} catch {
+  console.log("Stopped waiting after 500 ms");
+}
+```
+
+It clears the timer when aborted, so nothing is left running in the background. This is the verified [QuickSnip sleep snippet](/snippets/function/sleep), with tests for both the normal and the aborted case.
+
+## Wait for several things at once
+
+Sleeps run one after another when you `await` them in sequence. To wait in parallel, start them together:
+
+```js
+// Takes about 3 seconds
+await sleep(1000);
+await sleep(2000);
+
+// Takes about 2 seconds: both timers run at the same time
+await Promise.all([sleep(1000), sleep(2000)]);
+```
+
+A handy pattern is giving a slow operation a time limit:
+
+```js
+const timeout = (ms) =>
+  new Promise((_, reject) => setTimeout(() => reject(new Error("Timed out")), ms));
+
+const data = await Promise.race([fetchData(), timeout(5000)]);
+```
+
+For `fetch` specifically, `AbortSignal.timeout(5000)` is simpler and actually cancels the request: `fetch(url, { signal: AbortSignal.timeout(5000) })`.
+
+## What about a blocking sleep?
+
+You'll find answers online that block the thread on purpose:
+
+```js
+// ❌ Freezes the page and burns CPU the whole time
+function badSleep(ms) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {}
+}
+```
+
+Don't use this in a browser. The page can't respond to anything while the loop spins, and laptop fans will let you know.
+
+If you truly need a blocking wait, for example in a Node.js script or inside a Web Worker, `Atomics.wait` pauses the thread without burning CPU:
+
+```js
+Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000); // blocks for 1 second
+```
+
+Browsers don't allow `Atomics.wait` on the main thread, which is a good hint about how rarely you want this.
+
+## Is setTimeout exact?
+
+No. `setTimeout(fn, 1000)` means "run after **at least** 1000 ms". The actual delay can be longer:
+
+- If the thread is busy running other code, the timer waits for it to finish.
+- Browsers clamp deeply nested timers to a minimum of about 4 ms.
+- Background tabs are throttled, often to once per second or less, to save battery.
+
+For animations, use `requestAnimationFrame`. For measuring time, compare `performance.now()` values instead of trusting the delay.
+
+## Frequently asked questions
+
+### How do I wait 1 second in JavaScript?
+
+Inside an `async` function, use `await new Promise((resolve) => setTimeout(resolve, 1000));` or define a `sleep` helper once and call `await sleep(1000)`.
+
+### Why does my sleep not wait?
+
+The usual causes are a missing `await`, calling it inside `forEach`, or calling `setTimeout(fn(), 1000)` with parentheses, which runs `fn` immediately and passes its result to `setTimeout`. Pass the function itself: `setTimeout(fn, 1000)`.
+
+### Does sleep block other code?
+
+No. `await sleep()` only pauses the `async` function it's in. Event handlers, rendering and other async functions keep running.
+
+### What is the difference between sleep and setTimeout?
+
+`setTimeout` schedules a callback. `sleep` wraps `setTimeout` in a promise so you can write `await sleep(ms)` and keep your code in order, top to bottom, without nesting callbacks.
+
+## Get the code
+
+Copy it from the [Sleep snippet page](/snippets/function/sleep) or install it:
+
+```bash
+npx shadcn@latest add https://www.quicksnip.app/r/sleep.json
+```
+
+If you're sleeping because a request failed and you want to try again, you probably want [retry with backoff](/snippets/function/retry) instead.

@@ -34,8 +34,11 @@ export const blogPosts = defineCollections({
     tags: z.array(z.string()).default([]),
     /** Snippet ids (`category/slug`) shown as "Snippets in this post". */
     snippets: z.array(z.string()).default([]),
-    /** Shown on the homepage (up to three, newest first). Pick posts people search for most. */
-    featured: z.boolean().default(false),
+    /**
+     * Shown on the homepage (up to three). Pick posts people search for most.
+     * `true` lists it newest first; a number (1, 2, 3) sets its position and comes before `true`.
+     */
+    featured: z.union([z.boolean(), z.number().int().positive()]).default(false),
   }),
 });
 

@@ -1,0 +1,162 @@
+---
+title: "What is an MCP server? The Model Context Protocol explained for beginners"
+description: "MCP lets AI tools like Claude Code, Cursor and VS Code Copilot use outside tools and data. Learn what an MCP server is, how it works, local vs remote servers, how to add one in a minute, and how to stay safe."
+date: "2026-11-14"
+featured: 2
+tags: ["mcp", "ai", "claude-code", "cursor", "copilot", "beginner"]
+snippets: ["function/retry", "string/slugify", "function/debounce"]
+---
+
+If you use an AI coding assistant, you've probably seen "MCP" everywhere: in Claude Code, Cursor, VS Code, Windsurf, ChatGPT and in a growing list of "add our MCP server" buttons. This post explains what it is in plain words, then shows you how to connect one in about a minute.
+
+## MCP in one sentence
+
+**The Model Context Protocol (MCP) is a standard way for AI apps to talk to outside tools and data.**
+
+An **MCP server** is a small program that offers those tools. An **MCP client** is the AI app that uses them.
+
+## The problem MCP solves
+
+On its own, a language model only knows what was in its training data and what you paste into the chat. It can't look at your GitHub issues, query your database, read today's docs or check a library of tested code.
+
+Before MCP, every AI app had to build its own custom integration for every service. Ten AI apps and a hundred services meant up to a thousand one-off connectors.
+
+MCP replaces that with one shared protocol. A service builds **one** MCP server, and every MCP-compatible AI app can use it. People often call it "USB-C for AI": one plug that fits everything.
+
+## A short history
+
+- **November 2024:** Anthropic released MCP as an open standard.
+- **2025:** OpenAI, Google, Microsoft and most AI coding tools added support, and thousands of community servers appeared.
+- **December 2025:** Anthropic [donated MCP to the Agentic AI Foundation](https://blog.modelcontextprotocol.io/posts/2025-12-09-mcp-joins-agentic-ai-foundation/), a new fund under the Linux Foundation, so no single company owns it.
+- **July 2026:** The [2026-07-28 specification](https://blog.modelcontextprotocol.io/posts/2026-07-28/) made the protocol's core stateless. Each request now carries what the server needs to answer it, which makes remote servers much easier to host and scale.
+
+## How it works
+
+There are three pieces:
+
+| Piece | What it is | Example |
+| --- | --- | --- |
+| **Host** | The app you use | Claude Code, Cursor, VS Code |
+| **Client** | The part of the host that speaks MCP | Built into the host |
+| **Server** | A program that offers tools or data | A GitHub, database or snippet server |
+
+A server can offer three kinds of things:
+
+- **Tools** are actions the AI can call, like `search_issues` or `run_query`. This is what most servers are about.
+- **Resources** are data the AI can read, like files or documentation pages.
+- **Prompts** are ready-made instructions a user can pick, like "review this pull request".
+
+## What happens when the AI uses a tool
+
+Say you ask your assistant: *"Add retry with backoff to this API call. Check QuickSnip first."*
+
+1. When your AI app connects, it asks each server which tools it has. Each tool comes with a name and a description written for the AI.
+2. The model reads your request and the tool descriptions, and decides to call `search_snippets`.
+3. The client sends that call to the server and waits for the result.
+4. The server answers. The model reads the answer and decides what to do next, maybe calling `get_snippet` for the code.
+5. The model writes its reply or edits your code using what it learned.
+
+Under the hood, these messages are plain [JSON-RPC](https://www.jsonrpc.org/specification). Here's a real request to the QuickSnip MCP server:
+
+```bash
+curl -X POST https://www.quicksnip.app/mcp \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_snippets","arguments":{"query":"retry with backoff","limit":3}}}'
+```
+
+And its answer:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "1 snippet(s) for \"retry with backoff\". Call get_snippet with an ID for the code.\n\n- function/retry ✓ verified — Retry with Backoff: Retries an async function with exponential backoff and jitter, with an optional stop condition and AbortSignal. [ts]"
+      }
+    ]
+  }
+}
+```
+
+You never write these by hand. Your AI app does it for you. Seeing one just makes it clear there's no magic: it's a function call over the network, with the result handed back to the model as text.
+
+## Local vs remote MCP servers
+
+| | Local (stdio) | Remote (HTTP) |
+| --- | --- | --- |
+| Where it runs | On your computer, started by the AI app | On someone's server, reached by URL |
+| Setup | A command, often `npx some-server` | Just a URL |
+| Good for | Your files, local databases, dev tools | Online services, shared data, docs |
+| Access to your machine | Yes, it runs with your permissions | No, it only sees what the AI sends it |
+
+Remote servers are becoming the default for online services because there's nothing to install or update.
+
+## How to add an MCP server
+
+Here's how to add QuickSnip's free remote server, which lets your assistant search and install tested code snippets. Other servers work the same way with a different URL.
+
+**Claude Code**
+
+```bash
+claude mcp add --transport http quicksnip https://www.quicksnip.app/mcp
+```
+
+**Cursor**, in `.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "quicksnip": { "url": "https://www.quicksnip.app/mcp" }
+  }
+}
+```
+
+**VS Code with GitHub Copilot**, in `.vscode/mcp.json`:
+
+```json
+{
+  "servers": {
+    "quicksnip": { "type": "http", "url": "https://www.quicksnip.app/mcp" }
+  }
+}
+```
+
+Setup for Windsurf and other clients is in the [MCP server guide](/guide/extensions/mcp-server).
+
+Then just ask normally: *"Add a debounce to the search input. Use QuickSnip if it has one."* The assistant decides on its own when to call the server's tools.
+
+## Is MCP safe?
+
+An MCP server is code you're letting your AI assistant use, so treat it like any dependency:
+
+- **Only add servers you trust.** A local server runs on your machine with your permissions. Prefer official servers from the service itself.
+- **Watch out for prompt injection.** Tool results are text the model reads. A malicious server, or malicious content returned by a legitimate one, like a poisoned issue comment, can try to give the model instructions.
+- **Keep approvals on for risky actions.** Most AI apps ask before running a tool. Auto-approve read-only tools if you like, but keep confirmation for anything that writes, deletes, deploys or spends money.
+- **Give the least access needed.** Use read-only database users and narrowly scoped API tokens.
+- **Don't add dozens of servers.** Every tool description takes up space in the model's context, and too many similar tools make it pick the wrong one.
+
+## Frequently asked questions
+
+### Is MCP only for Claude?
+
+No. Anthropic created it, but it's an open standard now run by the Agentic AI Foundation. Cursor, VS Code, Windsurf, ChatGPT, Gemini and many other tools support it.
+
+### Is MCP the same as an API?
+
+An MCP server usually *wraps* an API. The difference is the audience. A normal API is designed for programmers who read its docs. An MCP server describes its tools in a standard format that an AI model can discover and use on its own, without custom code for each app.
+
+### Do I need to know how to code to use MCP?
+
+To use a server, no: you paste a URL or a command into your AI app's settings. To build one, basic programming helps. The official SDKs for TypeScript, Python and other languages handle most of the protocol for you.
+
+### What's the difference between MCP, llms.txt and agent instruction files?
+
+They work well together. [llms.txt](/blog/ai-coding-agents-tested-code) is a static file that tells a model what a website contains. Agent files like `AGENTS.md` or `CLAUDE.md` tell your assistant how to behave in your project. MCP gives the assistant live tools it can call while it works.
+
+## Try it
+
+The quickest way to understand MCP is to connect one server and watch your assistant use it. QuickSnip's server is free, read-only and needs no account. Set it up from the [MCP server guide](/guide/extensions/mcp-server), then ask your assistant for a small utility like retry, slugify or debounce and watch it find tested code instead of writing a new version from memory.

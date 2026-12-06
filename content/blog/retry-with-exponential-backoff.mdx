@@ -1,13 +1,15 @@
 ---
 title: "Retry failed requests with exponential backoff and jitter in TypeScript"
 description: "A production-ready retry helper for fetch and other async calls: exponential backoff, jitter, max delay, which errors to retry, Retry-After headers and cancellation with AbortSignal."
-date: "2026-11-27"
-featured: true
+date: "2026-09-30"
+updated: "2026-10-15"
 tags: ["typescript", "javascript", "async", "networking"]
 snippets: ["function/retry", "function/sleep"]
 ---
 
 Networks fail. APIs rate-limit you. Serverless functions take a few seconds to wake up. Retrying is the standard fix, but a naive retry loop can make an outage worse. This post builds a small, typed `retry` helper and explains each decision in it.
+
+New to the idea? Start with [What is exponential backoff?](/blog/what-is-exponential-backoff), a plain-language explanation with no prior knowledge needed.
 
 ## Why not just retry in a loop?
 
