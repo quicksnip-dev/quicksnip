@@ -135,11 +135,21 @@ function loadSnippets(): Snippet[] {
     }
   }
 
-  // Registry names must be globally unique. Keep the short slug when possible.
+  // Registry names must be globally unique. Keep the short slug when it is unique,
+  // and fall back to <category>-<slug> (with a suffix if that is taken too).
   const counts = new Map<string, number>();
   snippets.forEach((s) => counts.set(s.slug, (counts.get(s.slug) ?? 0) + 1));
+  const usedNames = new Set<string>();
   snippets.forEach((s) => {
-    if ((counts.get(s.slug) ?? 0) > 1) s.name = `${s.category}-${s.slug}`;
+    if ((counts.get(s.slug) ?? 0) === 1) usedNames.add(s.name);
+  });
+  snippets.forEach((s) => {
+    if ((counts.get(s.slug) ?? 0) === 1) return;
+    const base = `${s.category}-${s.slug}`;
+    let name = base;
+    for (let i = 2; usedNames.has(name); i++) name = `${base}-${i}`;
+    usedNames.add(name);
+    s.name = name;
   });
   return snippets;
 }
@@ -214,7 +224,15 @@ function loadPosts(): Post[] {
     .map((file) => {
       const raw = fs.readFileSync(path.join(BLOG_DIR, file), "utf-8").replace(/\r\n/g, "\n");
       const match = raw.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
-      const field = (key: string) => match?.[1].match(new RegExp(`^${key}:\\s*"?(.*?)"?\\s*$`, "m"))?.[1] ?? "";
+      const field = (key: string) => {
+        const value = match?.[1].match(new RegExp(`^${key}:[ \\t]*(.*)$`, "m"))?.[1]?.trim() ?? "";
+        if (!value.startsWith('"') || !value.endsWith('"')) return value;
+        try {
+          return JSON.parse(value) as string;
+        } catch {
+          return value.slice(1, -1);
+        }
+      };
       return {
         slug: file.replace(/\.mdx?$/, ""),
         title: field("title"),

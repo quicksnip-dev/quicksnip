@@ -34,3 +34,16 @@ it("stops early when shouldRetry returns false", async () => {
   await expect(retry(fn, { shouldRetry: () => false })).rejects.toThrow("404");
   expect(fn).toHaveBeenCalledTimes(1);
 });
+
+it("rejects early when aborted during a backoff delay", async () => {
+  const controller = new AbortController();
+  const fn = vi.fn(async () => {
+    throw new Error("down");
+  });
+  const promise = retry(fn, { delay: 10_000, signal: controller.signal });
+  const assertion = expect(promise).rejects.toThrow("stop");
+  await vi.advanceTimersByTimeAsync(0);
+  controller.abort(new Error("stop"));
+  await assertion;
+  expect(fn).toHaveBeenCalledTimes(1);
+});

@@ -20,7 +20,8 @@ export function relativeTime(
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
   for (const [unit, ms] of UNITS) {
     if (Math.abs(diff) >= ms || unit === "second") {
-      return rtf.format(Math.round(diff / ms), unit);
+      const value = Math.sign(diff) * Math.round(Math.abs(diff) / ms);
+      return rtf.format(value, unit);
     }
   }
   return rtf.format(0, "second");

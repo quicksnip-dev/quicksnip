@@ -11,10 +11,13 @@ export function groupBy<T, P extends KeysMatching<T, PropertyKey>>(
 ): Record<T[P] & PropertyKey, T[]>;
 export function groupBy<T>(items: readonly T[], key: PropertyKey | ((item: T) => PropertyKey)) {
   const getKey = typeof key === "function" ? key : (item: T) => item[key as keyof T] as PropertyKey;
-  const result: Record<PropertyKey, T[]> = {};
+  const groups = new Map<PropertyKey, T[]>();
   for (const item of items) {
     const k = getKey(item);
-    (result[k] ??= []).push(item);
+    const group = groups.get(k);
+    if (group) group.push(item);
+    else groups.set(k, [item]);
   }
-  return result;
+  // Object.fromEntries defines own properties, so Object.prototype keys like "__proto__" are safe.
+  return Object.fromEntries(groups) as Record<PropertyKey, T[]>;
 }

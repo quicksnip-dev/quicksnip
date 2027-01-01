@@ -17,3 +17,7 @@ it("deduplicates by key", () => {
 it("deduplicates by a function", () => {
   expect(unique(["a", "A", "b"], (s) => s.toLowerCase())).toEqual(["a", "b"]);
 });
+
+it("deduplicates by an empty-string key", () => {
+  expect(unique([{ "": 1 }, { "": 1 }, { "": 2 }], "")).toEqual([{ "": 1 }, { "": 2 }]);
+});

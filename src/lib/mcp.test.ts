@@ -59,6 +59,9 @@ describe("tokenize", () => {
     expect(tokenize("deepMerge the objects")).toEqual(["deep", "merge", "objects"]);
     expect(tokenize("time-ago")).toEqual(["time", "ago"]);
   });
+  it("strips accents and combining marks", () => {
+    expect(tokenize("Crème Brûlée")).toEqual(["creme", "brulee"]);
+  });
 });
 
 describe("searchSnippets", () => {
@@ -68,6 +71,14 @@ describe("searchSnippets", () => {
   });
   it("matches descriptions and stems words", () => {
     expect(searchSnippets(index, "format a date as 3 hours ago")[0].id).toBe("date/time-ago");
+  });
+  it("matches inflected forms", () => {
+    expect(searchSnippets(index, "formatting")[0].id).toBe("date/time-ago");
+    expect(searchSnippets(index, "formatted")[0].id).toBe("date/time-ago");
+    const queryString = snippet("object/to-query-string", {
+      description: "Converts an object to a URL query string.",
+    });
+    expect(searchSnippets([queryString], "queries")[0].id).toBe("object/to-query-string");
   });
   it("filters by language alias, category and verified", () => {
     expect(searchSnippets(index, "unique", { language: "python" }).map((s) => s.id)).toEqual(["array/unique"]);
@@ -147,6 +158,9 @@ describe("tools", () => {
     expect(py).toContain("def unique");
     expect(py).not.toContain("npx shadcn");
     expect(call("get_snippet", { id: "array/unique", language: "rust" }).isError).toBe(true);
+    expect(call("get_snippet", { id: "array/unique", language: "klingon" }).content[0].text).toContain(
+      'Unknown language "klingon"',
+    );
   });
 
   it("list_categories counts snippets", () => {

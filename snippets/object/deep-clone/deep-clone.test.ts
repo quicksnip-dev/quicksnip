@@ -25,3 +25,13 @@ it("handles circular references", () => {
   const copy = deepClone(original);
   expect(copy.self).toBe(copy);
 });
+
+it("preserves shared Dates and RegExp state", () => {
+  const when = new Date(0);
+  const pattern = /a/g;
+  pattern.lastIndex = 2;
+  const copy = deepClone({ a: when, b: when, pattern });
+  expect(copy.a).not.toBe(when);
+  expect(copy.a).toBe(copy.b);
+  expect(copy.pattern.lastIndex).toBe(2);
+});

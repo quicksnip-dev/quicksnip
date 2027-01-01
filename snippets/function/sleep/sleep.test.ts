@@ -19,3 +19,17 @@ it("rejects when aborted", async () => {
   controller.abort(new Error("stop"));
   await expect(promise).rejects.toThrow("stop");
 });
+
+it("removes its abort listener once it resolves", async () => {
+  const listeners = new Set<unknown>();
+  const signal = {
+    aborted: false,
+    reason: undefined,
+    addEventListener: (_type: string, listener: unknown) => void listeners.add(listener),
+    removeEventListener: (_type: string, listener: unknown) => void listeners.delete(listener),
+  } as unknown as AbortSignal;
+  const promise = sleep(100, signal);
+  await vi.advanceTimersByTimeAsync(100);
+  await promise;
+  expect(listeners.size).toBe(0);
+});
