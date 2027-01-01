@@ -133,9 +133,11 @@ function getTool(store: SnippetStore, args: Record<string, unknown>) {
   if (!meta || !snippet) return text(`No snippet with ID "${id}". Use search_snippets to find one.`, true);
 
   const requested = str(args, "language");
-  const lang = requested
-    ? normalizeLanguage(requested)
-    : (INSTALLABLE.find((l) => snippet.code[l]) ?? snippet.languages[0]);
+  const requestedLang = requested ? normalizeLanguage(requested) : undefined;
+  if (requested && !requestedLang) {
+    return text(`Unknown language "${requested}". Use one of: ${Object.keys(LANGUAGE_NAMES).join(", ")}.`, true);
+  }
+  const lang = requestedLang ?? INSTALLABLE.find((l) => snippet.code[l]) ?? snippet.languages[0];
   if (!lang || !snippet.code[lang]) {
     return text(`"${snippet.id}" is not available in ${requested}. Available: ${snippet.languages.join(", ")}.`, true);
   }

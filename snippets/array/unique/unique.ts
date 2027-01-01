@@ -3,7 +3,7 @@
  * Pass `by` to deduplicate objects by a key or computed value.
  */
 export function unique<T>(items: readonly T[], by?: keyof T | ((item: T) => unknown)): T[] {
-  if (!by) return [...new Set(items)];
+  if (by === undefined) return [...new Set(items)];
   const getKey = typeof by === "function" ? by : (item: T) => item[by];
   const seen = new Set<unknown>();
   return items.filter((item) => {

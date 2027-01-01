@@ -8,10 +8,11 @@ export function truncate(
   { suffix = "…", wordBoundary = false }: { suffix?: string; wordBoundary?: boolean } = {},
 ): string {
   if (text.length <= maxLength) return text;
-  let cut = text.slice(0, Math.max(0, maxLength - suffix.length));
+  const ending = suffix.slice(0, Math.max(0, maxLength));
+  let cut = text.slice(0, Math.max(0, maxLength - ending.length));
   if (wordBoundary) {
     const lastSpace = cut.lastIndexOf(" ");
     if (lastSpace > 0) cut = cut.slice(0, lastSpace);
   }
-  return cut.trimEnd() + suffix;
+  return cut.trimEnd() + ending;
 }

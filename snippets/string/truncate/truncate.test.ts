@@ -15,3 +15,7 @@ it("respects word boundaries", () => {
 it("supports a custom suffix", () => {
   expect(truncate("Hello world", 8, { suffix: "..." })).toBe("Hello...");
 });
+it("stays within maxLength when maxLength is shorter than the suffix", () => {
+  expect(truncate("Hello world", 2, { suffix: "..." })).toBe("..");
+  expect(truncate("Hello", 0)).toBe("");
+});

@@ -17,3 +17,8 @@ it("handles 'now'", () => {
 it("accepts ISO strings", () => {
   expect(relativeTime("2025-01-15T12:00:00Z", opts)).toBe("last year");
 });
+
+it("rounds past and future durations the same way", () => {
+  expect(relativeTime(now - 90 * 60 * 1000, opts)).toBe("2 hours ago");
+  expect(relativeTime(now + 90 * 60 * 1000, opts)).toBe("in 2 hours");
+});

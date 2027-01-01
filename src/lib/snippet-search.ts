@@ -45,6 +45,8 @@ const STOPWORDS = new Set(["a", "an", "the", "to", "in", "of", "for", "with", "a
 /** Splits camelCase, snake_case and kebab-case so "deepMerge" also finds "deep-merge". */
 export function tokenize(text: string): string[] {
   return text
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .toLowerCase()
     .split(/[^a-z0-9#+]+/)
@@ -52,7 +54,19 @@ export function tokenize(text: string): string[] {
 }
 
 /** Loose stemming so "dates", "formatting" and "formatted" match "date" and "format". */
-const stem = (t: string) => (t.length > 4 ? t.replace(/(ing|ed|es|s)$/, "") : t);
+const stem = (t: string) => {
+  if (t.length <= 4) return t;
+  if (t.endsWith("ies")) return `${t.slice(0, -3)}y`;
+  if (/(?:ss|us|is)$/.test(t)) return t;
+  const match = /(ing|ed|es|s)$/.exec(t);
+  if (!match) return t;
+  let base = t.slice(0, -match[0].length);
+  // Undo the doubled consonant in "formatting" → "formatt" → "format".
+  if ((match[0] === "ing" || match[0] === "ed") && base.length > 3 && base.at(-1) === base.at(-2)) {
+    base = base.slice(0, -1);
+  }
+  return base || t;
+};
 
 export type SearchOptions = {
   language?: string;

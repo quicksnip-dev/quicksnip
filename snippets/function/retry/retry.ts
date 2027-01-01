@@ -26,7 +26,19 @@ export async function retry<T>(
       if (attempt >= attempts || !shouldRetry(error, attempt)) throw error;
       const backoff = Math.min(maxDelay, delay * 2 ** (attempt - 1));
       const jittered = backoff / 2 + Math.random() * (backoff / 2);
-      await new Promise((resolve) => setTimeout(resolve, jittered));
+      await new Promise<void>((resolve, reject) => {
+        if (signal?.aborted) return reject(signal.reason);
+        let timer: ReturnType<typeof setTimeout>;
+        const onAbort = () => {
+          clearTimeout(timer);
+          reject(signal?.reason);
+        };
+        timer = setTimeout(() => {
+          signal?.removeEventListener("abort", onAbort);
+          resolve();
+        }, jittered);
+        signal?.addEventListener("abort", onAbort, { once: true });
+      });
     }
   }
 }
